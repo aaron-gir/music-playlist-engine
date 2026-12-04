@@ -1,71 +1,120 @@
-# Functional Analog Clock (Python Turtle)
+# Music Playlist Engine
 
-A simple analog clock built with Python's `turtle` library. It shows the
-current local time with hour, minute, and second hands that update automatically.
+A music playlist engine built in Python for a Data Structures and Algorithms mini-project. It stores songs in three kinds of linked lists written from scratch (no built-in lists, dictionaries or `deque` are used to hold the playlist):
 
-## Requirements
-- Python 3
-- turtle support (it comes with Python; it needs Tkinter, which is included in
-  most standard Python installs)
-- No external libraries are used. Only `math`, `turtle`, and `datetime`.
+- **Singly linked list** (`SinglyPlaylist`)
+- **Doubly linked list** (`DoublyPlaylist`)
+- **Circular singly linked list** (`CircularSinglyPlaylist`)
+
+The program only simulates a playlist by moving a "current song" pointer. It does not play audio or have a user interface.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `playlist_engine.py` | `Song` class, the node classes and the three playlist classes |
+| `demo.py` | Runs the example from the assignment (songs A, B, C) on all three playlists |
+| `test_playlist.py` | Automated tests written with `unittest` |
 
 ## How to run
-1. Save `analog_clock.py` in a folder.
-2. Open a terminal in that folder.
-3. Run:
 
-       python analog_clock.py
+Requires Python 3 only (no external libraries). Put the three files in the same folder, then:
 
-   (On some systems use `python3 analog_clock.py`.)
-4. A window opens showing the clock. It keeps running until you close the window.
+```
+python demo.py
+python -m unittest -v test_playlist.py
+```
+
+`python -m unittest -v` also works and shows each test name.
+
+## Song data
+
+Each `Song` has an ID (integer or string), a title, an artist, an album and a duration in seconds.
+
+```python
+Song(1, "Hello", "Adele", "25", 295)
+```
+
+The `Song` constructor raises a `ValueError` if the ID, title, artist or album is empty, or if the duration is not a positive integer. Duplicate titles are allowed. Duplicate IDs in the same playlist are rejected.
+
+## Operations
+
+All three playlists have the same methods (except `previous_song`, which only the doubly linked playlist has).
+
+| Method | What it does |
+|---|---|
+| `add_song(song)` | Adds a song at the end |
+| `insert_song(position, song)` | Inserts at a zero-based position from 0 up to the current size |
+| `remove_song(song_id)` | Removes the song with that ID. Returns `True` or `False` |
+| `search_song(title)` | Returns a list of all songs with that title, ignoring letter case |
+| `current_song()` | Returns the selected song, or `None` if the playlist is empty |
+| `next_song()` | Moves to the next song and returns it |
+| `previous_song()` | Moves back one song (doubly linked only) |
+| `display_playlist()` | Returns the songs in order as a list |
+| `total_duration()` | Returns the total length in seconds |
+| `reverse_playlist()` | Reverses the list by changing node references |
+
+### Errors and messages
+
+- A duplicate ID raises `ValueError`.
+- An invalid insert position raises `IndexError`.
+- In both cases the playlist is not changed.
+- `remove_song` on a missing ID or an empty playlist returns `False` instead of crashing.
+- Every playlist has a `last_message` attribute that describes what the last operation did, for example `"End of playlist..."` when you try to go past the last song.
 
 ## Design summary
 
-**Structure** - The code is split into three functions:
-- `draw_face()` draws the circular dial and the numbers 1-12. It runs once.
-- `draw_hand(length, clock_angle, width)` draws one hand from the center.
-- `update_clock()` reads the time, redraws the three hands, and schedules
-  itself to run again.
+Every playlist keeps four things: `head`, `tail`, `current` and `size`. When the playlist is empty, `head`, `tail` and `current` are all `None`.
 
-**Clean rendering** - Two separate turtles are used. The `face` turtle draws
-the static dial once and never redraws it. The `hands` turtle is cleared and
-redrawn on every update, so old hands never pile up. `screen.tracer(0)` turns
-off automatic animation and `screen.update()` shows each finished frame at
-once, which prevents flickering.
+**Singly linked.** Each node has `next`. The tail's `next` is `None`, so `next_song()` stops at the end, leaves the current song unchanged and sets `last_message`.
 
-**Real-time updates** - `update_clock()` ends with
-`screen.ontimer(update_clock, 200)`, so it refreshes every 200 ms (5 times a
-second). This is faster than once per second, so the second hand never skips.
-No `while` loop or `sleep` is used, so the window stays responsive.
+**Doubly linked.** Each node has `next` and `previous`. The head's `previous` and the tail's `next` are `None`. Both `next_song()` and `previous_song()` stop at the ends. Reversing swaps `next` and `previous` in every node and then swaps `head` and `tail`.
 
-**Time and angles** - The current time comes from `datetime.now()`.
-Angles are measured clockwise from 12 o'clock:
-- Second hand: `second * 6` degrees (360 / 60)
-- Minute hand: `(minute + second / 60) * 6` degrees, so it moves smoothly
-- Hour hand: `(hour % 12 + minute / 60) * 30` degrees (360 / 12), so it
-  moves gradually during the hour instead of jumping
+**Circular singly linked.** Each node has `next`, and the tail's `next` always points back to the head. Calling `next_song()` on the last song moves to the first one. Because there is no `None` at the end, loops stop when they get back to the head, so each node is visited exactly once.
 
-**Angle conversion** - Turtle measures angles counter-clockwise from east,
-while a clock measures clockwise from 12. The conversion is
-`turtle_heading = 90 - clock_angle`.
+### Rules that all three follow
 
-**Number placement** - Each number `n` is placed at angle `n * 30` degrees on a
-circle of radius 170, using `x = 170 * sin(angle)` and `y = 170 * cos(angle)`.
-Using sine for x and cosine for y puts 12 at the top and moves clockwise.
+- The first song added becomes the current song.
+- Adding more songs or reversing the list does not change the current song.
+- If the current song is deleted, the current song becomes its successor. If there is no successor, it becomes the predecessor. In the circular list the successor wraps around to the head. Deleting the only song sets `current` to `None`.
+- Reversing is done by rearranging the `next` (and `previous`) references. Song records are never swapped and no extra list is used.
 
-## Hand lengths
-| Hand   | Length | Thickness |
-|--------|--------|-----------|
-| Hour   | 100    | 6         |
-| Minute | 150    | 4         |
-| Second | 170    | 2         |
+## Expected demo output
 
-## Files
-- `analog_clock.py` - the program
-- `README.md` - this file
--  Screenshot of the clock while running.
+With A = 180s, B = 240s and C = 200s added in that order:
 
- NAME: AARON GIRMACHEW KEFYALEW
- ID: UGR/3761/17
- Section: 1
- 
+- The total duration is 620 seconds.
+- Singly: advancing at C reports the end and C stays selected.
+- Doubly: B, then C, then back to B.
+- Circular: advancing from C selects A.
+- With B selected, deleting B gives A, C with C selected and a total of 380 seconds. Reversing gives C, A with C still selected.
+
+## Tests
+
+`test_playlist.py` has 27 tests, and all of them pass. They cover:
+
+- empty and single-song playlists
+- inserting and removing at the head, middle and tail
+- duplicate IDs, invalid durations and out-of-range positions
+- case-insensitive search and the total duration
+- deleting the current song and keeping the selection after a reverse
+- singly: stopping at the end of the playlist
+- doubly: moving backwards and forwards, boundary messages, and that `next` and `previous` links stay consistent after inserts, removals and a reverse
+- circular: wrapping around, traversal that finishes, and that the tail always points to the head
+
+## Complexity
+
+Assuming `head`, `tail`, `current` and `size` are kept up to date, and the duplicate-ID check walks the whole list:
+
+| Operation | Time | Extra space |
+|---|---|---|
+| `add_song` | O(n) | O(1) |
+| `insert_song` | O(n) | O(1) |
+| `remove_song` | O(n) | O(1) |
+| `search_song` | O(n) | O(k) for k matches |
+| `current_song`, `next_song` | O(1) | O(1) |
+| `previous_song` (doubly only) | O(1) | O(1) |
+| `display_playlist` | O(n) | O(n) for the returned list |
+| `total_duration`, `reverse_playlist` | O(n) | O(1) |
+
+Each singly or circular node stores one reference (`next`) and each doubly node stores two (`next` and `previous`). For a playlist that needs backward navigation, the doubly linked list is the best choice because `previous_song()` takes O(1) time, while a singly linked list would need to walk from the head to find the previous node.
